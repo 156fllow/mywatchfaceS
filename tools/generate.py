@@ -409,86 +409,100 @@ def build_xml() -> str:
     x.close("Condition")
     x.close("Group")
 
-    x.comment("Heart-rate disc; shows a dash placeholder until a reading is available")
-    r = disc_group("heart_rate", HR_POS, INNER_R)
-    icon_heart(x, r, r - r * 0.38, ACCENT)
-    x.open("Condition")
-    x.open("Expressions")
-    x.raw('<Expression name="hr">[HEART_RATE] &gt; 0</Expression>')
-    x.close("Expressions")
-    x.open("Compare", expression="hr")
-    text_part(x, "hr_value", 4, r + r * 0.27 - 13, 2 * r - 8, 26, INNER_VALUE, WHITE,
-              template=("%d", ["[HEART_RATE]"]), weight="MEDIUM")
-    x.close("Compare")
-    x.open("Default")
-    text_part(x, "hr_value_none", 4, r + r * 0.27 - 13, 2 * r - 8, 26, INNER_VALUE, DIM,
-              content="--", weight="MEDIUM")
-    x.close("Default")
-    x.close("Condition")
-    x.close("Group")
-    x.close("Group")
+    x.close("Group")  # end of built-in discs (battery, steps)
 
-    # ---- Weather slot (user-selectable complication) ------------------------
-    x.comment("Weather disc: complication slot, the user picks a weather provider")
-    D = 2 * INNER_R
-    wx, wy = round(WEATHER_POS[0] - INNER_R), round(WEATHER_POS[1] - INNER_R)
-    x.open("ComplicationSlot", slotId=1, name="weather", displayName="@string/slot_weather",
-           x=wx, y=wy, width=D, height=D,
-           supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY",
-           isCustomizable="TRUE")
-    x.leaf("DefaultProviderPolicy", defaultSystemProvider="EMPTY", defaultSystemProviderType="EMPTY")
-    x.leaf("BoundingOval", x=0, y=0, width=D, height=D)
-    x.leaf("Variant", mode="AMBIENT", target="alpha", value=0)
-    ir = INNER_R
+    # ---- Selectable discs (complication slots): weather and heart rate --------
+    def selectable_slot(slot_id: int, name: str, display: str, pos, empty_content) -> None:
+        """A disc the user can assign any provider to.
 
-    def slot_icon(size):
-        x.open("PartImage", name="icon", x=round(ir - size / 2), y=round(ir - ir * 0.38 - size / 2),
-               width=size, height=size, tintColor=ACCENT)
+        `empty_content` is drawn while the slot is empty (its default), so a slot can show
+        built-in data (e.g. heart rate) until the user picks something else.
+        """
+        D = 2 * INNER_R
+        ir = INNER_R
+        x.open("ComplicationSlot", slotId=slot_id, name=name, displayName=display,
+               x=round(pos[0] - ir), y=round(pos[1] - ir), width=D, height=D,
+               supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY",
+               isCustomizable="TRUE")
+        x.leaf("DefaultProviderPolicy", defaultSystemProvider="EMPTY", defaultSystemProviderType="EMPTY")
+        x.leaf("BoundingOval", x=0, y=0, width=D, height=D)
+        x.leaf("Variant", mode="AMBIENT", target="alpha", value=0)
+
+        def slot_icon(size):
+            x.open("PartImage", name="icon", x=round(ir - size / 2), y=round(ir - ir * 0.38 - size / 2),
+                   width=size, height=size, tintColor=ACCENT)
+            x.leaf("Image", resource="[COMPLICATION.MONOCHROMATIC_IMAGE]")
+            x.close("PartImage")
+
+        x.open("Complication", type="SHORT_TEXT")
+        disc(x, "disc", D)
+        slot_icon(20)
+        text_part(x, "value", 4, ir + ir * 0.27 - 13, D - 8, 26, INNER_VALUE, WHITE,
+                  template=("%s", ["[COMPLICATION.TEXT]"]), weight="MEDIUM")
+        x.close("Complication")
+
+        x.open("Complication", type="RANGED_VALUE")
+        disc(x, "disc", D)
+        x.open("PartDraw", name="ring", x=0, y=0, width=D, height=D)
+        x.open("Arc", centerX=ir, centerY=ir, width=D - 8, height=D - 8, startAngle=0, endAngle=360)
+        x.leaf("Stroke", color=TRACK, thickness=3, cap="ROUND")
+        x.close("Arc")
+        x.open("Arc", centerX=ir, centerY=ir, width=D - 8, height=D - 8, startAngle=0, endAngle=0)
+        x.leaf("Stroke", color=ACCENT, thickness=3, cap="ROUND")
+        x.leaf("Transform", target="endAngle",
+               value="360 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN])"
+                     " / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)")
+        x.close("Arc")
+        x.close("PartDraw")
+        text_part(x, "value", 6, ir - 13, D - 12, 26, INNER_VALUE - 2, WHITE,
+                  template=("%s", ["[COMPLICATION.TEXT]"]), weight="MEDIUM")
+        x.close("Complication")
+
+        x.open("Complication", type="MONOCHROMATIC_IMAGE")
+        disc(x, "disc", D)
+        x.open("PartImage", name="icon", x=ir - 15, y=ir - 15, width=30, height=30, tintColor=ACCENT)
         x.leaf("Image", resource="[COMPLICATION.MONOCHROMATIC_IMAGE]")
         x.close("PartImage")
+        x.close("Complication")
 
-    x.open("Complication", type="SHORT_TEXT")
-    disc(x, "disc", D)
-    slot_icon(20)
-    text_part(x, "value", 4, ir + ir * 0.27 - 13, D - 8, 26, INNER_VALUE, WHITE,
-              template=("%s", ["[COMPLICATION.TEXT]"]), weight="MEDIUM")
-    x.close("Complication")
+        x.open("Complication", type="SMALL_IMAGE")
+        disc(x, "disc", D)
+        x.open("PartImage", name="image", x=ir - 17, y=ir - 17, width=34, height=34)
+        x.leaf("Image", resource="[COMPLICATION.SMALL_IMAGE]")
+        x.close("PartImage")
+        x.close("Complication")
 
-    x.open("Complication", type="RANGED_VALUE")
-    disc(x, "disc", D)
-    x.open("PartDraw", name="ring", x=0, y=0, width=D, height=D)
-    x.open("Arc", centerX=ir, centerY=ir, width=D - 8, height=D - 8, startAngle=0, endAngle=360)
-    x.leaf("Stroke", color=TRACK, thickness=3, cap="ROUND")
-    x.close("Arc")
-    x.open("Arc", centerX=ir, centerY=ir, width=D - 8, height=D - 8, startAngle=0, endAngle=0)
-    x.leaf("Stroke", color=ACCENT, thickness=3, cap="ROUND")
-    x.leaf("Transform", target="endAngle",
-           value="360 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN])"
-                 " / max([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 1), 0, 1)")
-    x.close("Arc")
-    x.close("PartDraw")
-    text_part(x, "value", 6, ir - 13, D - 12, 26, INNER_VALUE - 2, WHITE,
-              template=("%s", ["[COMPLICATION.TEXT]"]), weight="MEDIUM")
-    x.close("Complication")
+        x.open("Complication", type="EMPTY")
+        disc(x, "disc", D)
+        empty_content(ir)
+        x.close("Complication")
+        x.close("ComplicationSlot")
 
-    x.open("Complication", type="MONOCHROMATIC_IMAGE")
-    disc(x, "disc", D)
-    x.open("PartImage", name="icon", x=ir - 15, y=ir - 15, width=30, height=30, tintColor=ACCENT)
-    x.leaf("Image", resource="[COMPLICATION.MONOCHROMATIC_IMAGE]")
-    x.close("PartImage")
-    x.close("Complication")
+    def builtin_heart_rate(r) -> None:
+        """Watch-face heart rate, shown while the heart-rate slot is left empty (default).
 
-    x.open("Complication", type="SMALL_IMAGE")
-    disc(x, "disc", D)
-    x.open("PartImage", name="image", x=ir - 17, y=ir - 17, width=34, height=34)
-    x.leaf("Image", resource="[COMPLICATION.SMALL_IMAGE]")
-    x.close("PartImage")
-    x.close("Complication")
+        WFF v1 has no system heart-rate provider to use as a slot default, so the slot is
+        empty by default and the face draws [HEART_RATE] itself; a dash until a reading exists.
+        """
+        icon_heart(x, r, r - r * 0.38, ACCENT)
+        x.open("Condition")
+        x.open("Expressions")
+        x.raw('<Expression name="hr">[HEART_RATE] &gt; 0</Expression>')
+        x.close("Expressions")
+        x.open("Compare", expression="hr")
+        text_part(x, "hr_value", 4, r + r * 0.27 - 13, 2 * r - 8, 26, INNER_VALUE, WHITE,
+                  template=("%d", ["[HEART_RATE]"]), weight="MEDIUM")
+        x.close("Compare")
+        x.open("Default")
+        text_part(x, "hr_value_none", 4, r + r * 0.27 - 13, 2 * r - 8, 26, INNER_VALUE, DIM,
+                  content="--", weight="MEDIUM")
+        x.close("Default")
+        x.close("Condition")
 
-    x.open("Complication", type="EMPTY")
-    disc(x, "disc", D)
-    x.close("Complication")
-    x.close("ComplicationSlot")
+    x.comment("Weather disc: selectable slot, empty until the user picks a weather provider")
+    selectable_slot(1, "weather", "@string/slot_weather", WEATHER_POS, lambda r: None)
+    x.comment("Heart-rate disc: selectable slot; while empty (default) it shows the built-in heart rate")
+    selectable_slot(2, "heart_rate", "@string/slot_heart_rate", HR_POS, builtin_heart_rate)
 
     # ---- Calendar card: lower half ---------------------------------------------
     x.comment("Lower half: next calendar event (any SHORT_TEXT / LONG_TEXT provider can be chosen)")
@@ -736,6 +750,7 @@ def build_strings() -> tuple[str, str]:
         "config_gauges": "Battery / steps gauges",
         "slot_bottom": "Lower half (calendar)",
         "slot_weather": "Weather",
+        "slot_heart_rate": "Heart rate (leave empty for heart rate)",
     }
     ja = {
         "app_name": "Meridian",
@@ -744,6 +759,7 @@ def build_strings() -> tuple[str, str]:
         "config_gauges": "バッテリー / 歩数ゲージ",
         "slot_bottom": "下半分（カレンダー）",
         "slot_weather": "天気",
+        "slot_heart_rate": "心拍数（「なし」で心拍数を表示）",
     }
     for tid, _, _, en_name, ja_name in THEMES:
         en[f"theme_{tid}"] = en_name
