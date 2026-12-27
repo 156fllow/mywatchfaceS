@@ -6,6 +6,7 @@
     <string name="config_gauges">バッテリー / 歩数ゲージ</string>
     <string name="slot_bottom">下半分（カレンダー）</string>
     <string name="slot_weather">天気</string>
+    <string name="slot_heart_rate">心拍数（「なし」で心拍数を表示）</string>
     <string name="theme_champagne">シャンパン</string>
     <string name="theme_glacier">グレイシャー</string>
     <string name="theme_sage">セージ</string>
